@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { WrappedContainer } from '@/components/WrappedContainer';
 import { fetchUserData, isValidUsername } from '@/lib/github';
+import { calculateWrappedStats } from '@/lib/calculations';
 import { isGitHubApiError } from '@/lib/types';
 import Link from 'next/link';
 
@@ -50,7 +51,10 @@ export default async function UserPage({ params }: PageProps) {
     // Fetch GitHub data directly (server-side)
     const data = await fetchUserData(username);
 
-    return <WrappedContainer data={data} />;
+    // Calculate wrapped stats
+    const stats = calculateWrappedStats(data);
+
+    return <WrappedContainer stats={stats} />;
   } catch (error: unknown) {
     console.error(`[Page Error] Failed to fetch data for ${username}:`, error);
 

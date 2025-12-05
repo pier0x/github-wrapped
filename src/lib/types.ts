@@ -68,6 +68,39 @@ export interface LanguageBreakdown {
 }
 
 // ============================================
+// GitHub GraphQL Contribution Types
+// ============================================
+
+export interface ContributionDay {
+  date: string; // YYYY-MM-DD
+  contributionCount: number;
+  weekday: number; // 0 = Sunday, 6 = Saturday
+}
+
+export interface ContributionWeek {
+  contributionDays: ContributionDay[];
+}
+
+export interface ContributionCalendar {
+  totalContributions: number;
+  weeks: ContributionWeek[];
+}
+
+export interface ContributionsCollection {
+  totalCommitContributions: number;
+  totalPullRequestContributions: number;
+  totalIssueContributions: number;
+  totalRepositoryContributions: number;
+  contributionCalendar: ContributionCalendar;
+}
+
+// Yearly commit data for historical comparison
+export interface YearlyCommits {
+  year: number;
+  commits: number;
+}
+
+// ============================================
 // Aggregated GitHub Data (raw from API)
 // ============================================
 
@@ -76,6 +109,8 @@ export interface GitHubData {
   repos: GitHubRepo[];
   events: GitHubEvent[];
   languages: LanguageBreakdown;
+  contributions: ContributionsCollection; // Current year (2025)
+  previousYears: YearlyCommits[]; // Previous years (2024, 2023, etc.)
   fetchedAt: string;
 }
 
@@ -96,41 +131,44 @@ export interface ProfileStats {
   profileUrl: string;
 }
 
-export interface ActivityStats {
+export interface CommitStats {
   totalCommits: number;
-  totalPullRequests: number;
-  totalIssues: number;
-  totalReviews: number;
-  mostActiveDay: string | null;
-  mostActiveHour: number | null;
-  eventsLast90Days: number;
+  longestStreak: number; // consecutive days
+  currentStreak: number; // current consecutive days
+  mostActiveMonth: {
+    month: string; // e.g., "January"
+    year: number;
+    commits: number;
+  } | null;
+  mostActiveDay: {
+    name: string; // e.g., "Tuesday"
+    commits: number;
+    percentage: number;
+  } | null;
+  previousYears: YearlyCommits[]; // Historical yearly data
 }
 
 export interface CodeStats {
   totalStars: number;
   totalForks: number;
-  topLanguages: Array<{ language: string; bytes: number; percentage: number }>;
+  topLanguage: {
+    name: string;
+    percentage: number;
+  } | null;
   mostStarredRepo: {
     name: string;
+    description: string | null;
     stars: number;
     url: string;
+    language: string | null;
   } | null;
-  reposCreatedThisYear: number;
-  averageStarsPerRepo: number;
-}
-
-export interface FunStats {
-  personality: string;
-  personalityDescription: string;
-  topLanguage: string | null;
-  funFact: string;
+  publicRepos: number;
 }
 
 export interface WrappedStats {
   profile: ProfileStats;
-  activity: ActivityStats;
+  commits: CommitStats;
   code: CodeStats;
-  fun: FunStats;
   generatedAt: string;
 }
 

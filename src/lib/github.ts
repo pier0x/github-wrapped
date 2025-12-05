@@ -6,6 +6,8 @@ import {
   GitHubRepo,
   GitHubEvent,
   LanguageBreakdown,
+  ContributionsCollection,
+  YearlyCommits,
   GitHubApiError,
 } from './types';
 
@@ -16,6 +18,141 @@ const octokit = new Octokit({
 
 // Number of top repos to fetch languages for
 const TOP_REPOS_FOR_LANGUAGES = 20;
+
+// Current year for the wrapped
+const CURRENT_YEAR = 2025;
+
+// How many previous years to fetch
+const PREVIOUS_YEARS_COUNT = 5;
+
+// GraphQL query for full contribution data (current year)
+// Uses contributionCalendar.totalContributions which matches GitHub profile numbers
+const CONTRIBUTIONS_QUERY = `
+  query($username: String!, $from: DateTime!, $to: DateTime!) {
+    user(login: $username) {
+      contributionsCollection(from: $from, to: $to) {
+        totalCommitContributions
+        totalPullRequestContributions
+        totalIssueContributions
+        totalRepositoryContributions
+        contributionCalendar {
+          totalContributions
+          weeks {
+            contributionDays {
+              date
+              contributionCount
+              weekday
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+// GraphQL query for yearly contribution count (previous years)
+// Uses contributionCalendar.totalContributions to match profile numbers
+const YEARLY_CONTRIBUTIONS_QUERY = `
+  query($username: String!, $from: DateTime!, $to: DateTime!) {
+    user(login: $username) {
+      contributionsCollection(from: $from, to: $to) {
+        contributionCalendar {
+          totalContributions
+        }
+      }
+    }
+  }
+`;
+
+interface GraphQLContributionsResponse {
+  user: {
+    contributionsCollection: ContributionsCollection;
+  };
+}
+
+interface GraphQLYearlyContributionsResponse {
+  user: {
+    contributionsCollection: {
+      contributionCalendar: {
+        totalContributions: number;
+      };
+    };
+  };
+}
+
+/**
+ * Fetch contribution data for 2025 (Jan 1 to now)
+ */
+async function fetchCurrentYearContributions(username: string): Promise<ContributionsCollection> {
+  // 2025: January 1, 2025 to now
+  const from = new Date(`${CURRENT_YEAR}-01-01T00:00:00Z`);
+  const to = new Date(); // now
+
+  try {
+    const response = await octokit.graphql<GraphQLContributionsResponse>(CONTRIBUTIONS_QUERY, {
+      username,
+      from: from.toISOString(),
+      to: to.toISOString(),
+    });
+
+    return response.user.contributionsCollection;
+  } catch (error) {
+    console.error('[GraphQL Error] Failed to fetch current year contributions:', error);
+    return {
+      totalCommitContributions: 0,
+      totalPullRequestContributions: 0,
+      totalIssueContributions: 0,
+      totalRepositoryContributions: 0,
+      contributionCalendar: {
+        totalContributions: 0,
+        weeks: [],
+      },
+    };
+  }
+}
+
+/**
+ * Fetch total contributions for a specific year
+ * Uses contributionCalendar.totalContributions to match GitHub profile numbers
+ */
+async function fetchYearlyContributions(username: string, year: number): Promise<YearlyCommits> {
+  const from = new Date(`${year}-01-01T00:00:00Z`);
+  const to = new Date(`${year}-12-31T23:59:59Z`);
+
+  try {
+    const response = await octokit.graphql<GraphQLYearlyContributionsResponse>(YEARLY_CONTRIBUTIONS_QUERY, {
+      username,
+      from: from.toISOString(),
+      to: to.toISOString(),
+    });
+
+    return {
+      year,
+      commits: response.user.contributionsCollection.contributionCalendar.totalContributions,
+    };
+  } catch (error) {
+    console.error(`[GraphQL Error] Failed to fetch contributions for ${year}:`, error);
+    return { year, commits: 0 };
+  }
+}
+
+/**
+ * Fetch contributions for previous years (2024, 2023, 2022, 2021, 2020)
+ */
+async function fetchPreviousYearsContributions(username: string): Promise<YearlyCommits[]> {
+  const years: number[] = [];
+  for (let i = 1; i <= PREVIOUS_YEARS_COUNT; i++) {
+    years.push(CURRENT_YEAR - i);
+  }
+
+  // Fetch all years in parallel
+  const results = await Promise.all(
+    years.map((year) => fetchYearlyContributions(username, year))
+  );
+
+  // Sort by year descending (most recent first)
+  return results.sort((a, b) => b.year - a.year);
+}
 
 /**
  * Aggregate language bytes from multiple repo language responses
@@ -50,8 +187,8 @@ export async function fetchUserData(username: string): Promise<GitHubData> {
   console.log(`[Cache MISS] Fetching fresh data for ${username}`);
 
   try {
-    // Fetch user profile, repos, and events in parallel
-    const [userResponse, reposResponse, eventsResponse] = await Promise.all([
+    // Fetch user profile, repos, events, current year contributions, and previous years in parallel
+    const [userResponse, reposResponse, eventsResponse, contributions, previousYears] = await Promise.all([
       octokit.users.getByUsername({ username }),
       octokit.repos.listForUser({
         username,
@@ -63,6 +200,8 @@ export async function fetchUserData(username: string): Promise<GitHubData> {
         username,
         per_page: 100,
       }),
+      fetchCurrentYearContributions(username),
+      fetchPreviousYearsContributions(username),
     ]);
 
     const user = userResponse.data as GitHubUser;
@@ -92,6 +231,8 @@ export async function fetchUserData(username: string): Promise<GitHubData> {
       repos,
       events,
       languages,
+      contributions,
+      previousYears,
       fetchedAt: new Date().toISOString(),
     };
 
