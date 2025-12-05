@@ -1,13 +1,14 @@
 'use client';
 
 import {
-  BarChart,
-  Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  Cell,
+  Area,
+  AreaChart,
 } from 'recharts';
 import { YearlyCommits } from '@/lib/types';
 
@@ -45,6 +46,73 @@ function CustomTooltip({
   return null;
 }
 
+// Custom dot component to highlight current year
+function CustomDot(props: {
+  cx?: number;
+  cy?: number;
+  payload?: ChartDataPoint;
+}) {
+  const { cx, cy, payload } = props;
+  if (!cx || !cy || !payload) return null;
+
+  if (payload.isCurrentYear) {
+    // Larger, highlighted dot for current year
+    return (
+      <g>
+        {/* Outer glow */}
+        <circle
+          cx={cx}
+          cy={cy}
+          r={12}
+          fill="url(#dotGlow)"
+          opacity={0.4}
+        />
+        {/* Inner dot */}
+        <circle
+          cx={cx}
+          cy={cy}
+          r={6}
+          fill="url(#currentYearGradient)"
+          stroke="#fff"
+          strokeWidth={2}
+        />
+      </g>
+    );
+  }
+
+  // Regular dot for previous years
+  return (
+    <circle
+      cx={cx}
+      cy={cy}
+      r={4}
+      fill="#6b7280"
+      stroke="#374151"
+      strokeWidth={2}
+    />
+  );
+}
+
+// Custom active dot (on hover)
+function CustomActiveDot(props: {
+  cx?: number;
+  cy?: number;
+}) {
+  const { cx, cy } = props;
+  if (!cx || !cy) return null;
+
+  return (
+    <circle
+      cx={cx}
+      cy={cy}
+      r={8}
+      fill="url(#currentYearGradient)"
+      stroke="#fff"
+      strokeWidth={2}
+    />
+  );
+}
+
 export function YearlyChart({
   currentYear,
   currentYearContributions,
@@ -71,21 +139,32 @@ export function YearlyChart({
   return (
     <div className="w-full h-[300px]">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart
+        <AreaChart
           data={chartData}
-          margin={{ top: 20, right: 20, left: 20, bottom: 20 }}
+          margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
         >
           <defs>
-            {/* Gradient for current year */}
+            {/* Gradient for current year dot */}
             <linearGradient id="currentYearGradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#a855f7" stopOpacity={1} />
               <stop offset="100%" stopColor="#ec4899" stopOpacity={1} />
             </linearGradient>
-            {/* Gradient for previous years */}
-            <linearGradient id="previousYearGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6b7280" stopOpacity={0.8} />
-              <stop offset="100%" stopColor="#4b5563" stopOpacity={0.8} />
+            {/* Gradient for area fill */}
+            <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#a855f7" stopOpacity={0.3} />
+              <stop offset="100%" stopColor="#ec4899" stopOpacity={0.05} />
             </linearGradient>
+            {/* Gradient for line stroke */}
+            <linearGradient id="lineGradient" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#6b7280" stopOpacity={1} />
+              <stop offset="70%" stopColor="#a855f7" stopOpacity={1} />
+              <stop offset="100%" stopColor="#ec4899" stopOpacity={1} />
+            </linearGradient>
+            {/* Glow effect for current year dot */}
+            <radialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#a855f7" stopOpacity={0.8} />
+              <stop offset="100%" stopColor="#ec4899" stopOpacity={0} />
+            </radialGradient>
           </defs>
 
           <XAxis
@@ -112,27 +191,31 @@ export function YearlyChart({
 
           <Tooltip
             content={<CustomTooltip />}
-            cursor={{ fill: 'rgba(255, 255, 255, 0.05)' }}
+            cursor={{ stroke: 'rgba(168, 85, 247, 0.3)', strokeWidth: 1 }}
           />
 
-          <Bar
+          {/* Area under the line */}
+          <Area
+            type="monotone"
             dataKey="contributions"
-            radius={[6, 6, 0, 0]}
+            stroke="none"
+            fill="url(#areaGradient)"
             animationDuration={1500}
             animationEasing="ease-out"
-          >
-            {chartData.map((entry, index) => (
-              <Cell
-                key={`cell-${index}`}
-                fill={
-                  entry.isCurrentYear
-                    ? 'url(#currentYearGradient)'
-                    : 'url(#previousYearGradient)'
-                }
-              />
-            ))}
-          </Bar>
-        </BarChart>
+          />
+
+          {/* The line itself */}
+          <Line
+            type="monotone"
+            dataKey="contributions"
+            stroke="url(#lineGradient)"
+            strokeWidth={3}
+            dot={<CustomDot />}
+            activeDot={<CustomActiveDot />}
+            animationDuration={1500}
+            animationEasing="ease-out"
+          />
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );
