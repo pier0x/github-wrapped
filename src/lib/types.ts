@@ -145,6 +145,15 @@ export interface CommitStats {
     commits: number;
     percentage: number;
   } | null;
+  busiestDay: {
+    date: string; // YYYY-MM-DD
+    contributions: number;
+  } | null;
+  favoriteTimeOfDay: {
+    period: 'morning' | 'afternoon' | 'evening' | 'night';
+    label: string; // e.g., "Morning (6am-12pm)"
+    percentage: number;
+  } | null;
   previousYears: YearlyCommits[]; // Historical yearly data
 }
 

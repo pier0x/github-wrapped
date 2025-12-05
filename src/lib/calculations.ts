@@ -5,6 +5,7 @@ import {
   CodeStats,
   ProfileStats,
   ContributionDay,
+  GitHubEvent,
 } from './types';
 
 const MONTH_NAMES = [
@@ -157,6 +158,98 @@ function calculateMostActiveDay(days: ContributionDay[]): CommitStats['mostActiv
 }
 
 /**
+ * Find the single busiest day of the year (most contributions)
+ */
+function calculateBusiestDay(days: ContributionDay[]): CommitStats['busiestDay'] {
+  if (days.length === 0) return null;
+
+  let busiestDay: ContributionDay | null = null;
+
+  for (const day of days) {
+    if (!busiestDay || day.contributionCount > busiestDay.contributionCount) {
+      busiestDay = day;
+    }
+  }
+
+  if (!busiestDay || busiestDay.contributionCount === 0) return null;
+
+  return {
+    date: busiestDay.date,
+    contributions: busiestDay.contributionCount,
+  };
+}
+
+/**
+ * Time period definitions for coding time analysis
+ */
+const TIME_PERIODS = {
+  morning: { start: 6, end: 12, label: 'Morning', emoji: '🌅' },
+  afternoon: { start: 12, end: 18, label: 'Afternoon', emoji: '☀️' },
+  evening: { start: 18, end: 22, label: 'Evening', emoji: '🌆' },
+  night: { start: 22, end: 6, label: 'Night', emoji: '🌙' },
+} as const;
+
+/**
+ * Determine which time period an hour falls into
+ */
+function getTimePeriod(hour: number): 'morning' | 'afternoon' | 'evening' | 'night' {
+  if (hour >= 6 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 18) return 'afternoon';
+  if (hour >= 18 && hour < 22) return 'evening';
+  return 'night'; // 22-23 and 0-5
+}
+
+/**
+ * Calculate favorite time of day for coding based on event timestamps
+ * Uses PushEvent timestamps from the GitHub Events API
+ */
+function calculateFavoriteTimeOfDay(events: GitHubEvent[]): CommitStats['favoriteTimeOfDay'] {
+  // Filter for push events (actual coding activity)
+  const pushEvents = events.filter((e) => e.type === 'PushEvent');
+
+  if (pushEvents.length === 0) return null;
+
+  // Count events by time period
+  const periodCounts: Record<'morning' | 'afternoon' | 'evening' | 'night', number> = {
+    morning: 0,
+    afternoon: 0,
+    evening: 0,
+    night: 0,
+  };
+
+  for (const event of pushEvents) {
+    const date = new Date(event.created_at);
+    const hour = date.getUTCHours(); // Using UTC since GitHub stores in UTC
+    const period = getTimePeriod(hour);
+    periodCounts[period]++;
+  }
+
+  // Find the most common period
+  const totalEvents = pushEvents.length;
+  let maxPeriod: 'morning' | 'afternoon' | 'evening' | 'night' = 'morning';
+  let maxCount = 0;
+
+  for (const [period, count] of Object.entries(periodCounts) as Array<
+    ['morning' | 'afternoon' | 'evening' | 'night', number]
+  >) {
+    if (count > maxCount) {
+      maxCount = count;
+      maxPeriod = period;
+    }
+  }
+
+  if (maxCount === 0) return null;
+
+  const periodInfo = TIME_PERIODS[maxPeriod];
+
+  return {
+    period: maxPeriod,
+    label: periodInfo.label,
+    percentage: Math.round((maxCount / totalEvents) * 100),
+  };
+}
+
+/**
  * Calculate commit stats from contribution data
  * Uses contributionCalendar.totalContributions which matches GitHub profile numbers
  */
@@ -170,6 +263,8 @@ function calculateCommitStats(data: GitHubData): CommitStats {
     currentStreak: calculateCurrentStreak(days),
     mostActiveMonth: calculateMostActiveMonth(days),
     mostActiveDay: calculateMostActiveDay(days),
+    busiestDay: calculateBusiestDay(days),
+    favoriteTimeOfDay: calculateFavoriteTimeOfDay(data.events),
     previousYears: data.previousYears,
   };
 }
