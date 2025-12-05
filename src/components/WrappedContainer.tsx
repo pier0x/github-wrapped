@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import { WrappedStats } from '@/lib/types';
 import { YearlyChart } from './YearlyChart';
+import { ContributionGraph } from './ContributionGraph';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -76,6 +77,22 @@ export function WrappedContainer({ stats }: WrappedContainerProps) {
             </div>
           </div>
         </motion.div>
+
+        {/* Contribution Graph */}
+        {commits.contributionWeeks.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 50 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+            className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 sm:p-8 mb-6 border border-white/10 relative"
+          >
+            <h2 className="text-xl font-semibold text-white mb-6">2025 Contribution Graph</h2>
+            <ContributionGraph
+              weeks={commits.contributionWeeks}
+              totalContributions={commits.totalCommits}
+            />
+          </motion.div>
+        )}
 
         {/* Commit Stats - Hero Section */}
         <motion.div

@@ -155,6 +155,7 @@ export interface CommitStats {
     percentage: number;
   } | null;
   previousYears: YearlyCommits[]; // Historical yearly data
+  contributionWeeks: ContributionWeek[]; // Weekly contribution data for heatmap
 }
 
 export interface CodeStats {

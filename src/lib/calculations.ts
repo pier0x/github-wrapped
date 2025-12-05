@@ -266,6 +266,7 @@ function calculateCommitStats(data: GitHubData): CommitStats {
     busiestDay: calculateBusiestDay(days),
     favoriteTimeOfDay: calculateFavoriteTimeOfDay(data.events),
     previousYears: data.previousYears,
+    contributionWeeks: data.contributions.contributionCalendar.weeks,
   };
 }
 
