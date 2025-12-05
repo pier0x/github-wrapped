@@ -9,7 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@octokit/rest": "^22.0.1",
+    "framer-motion": "^12.23.25",
     "next": "16.0.7",
+    "node-cache": "^5.1.2",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },
